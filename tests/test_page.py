@@ -236,3 +236,17 @@ async def test_the_refresh_timer_redraws_every_panel(user: User, api_routes, fx)
     assert len(timers) == 1
     await timers[0].callback()
     await user.should_see("European AQI 87")
+
+
+async def test_page_names_its_language_and_labels_its_controls(user: User, api_routes) -> None:
+    # Without lang a screen reader guesses the voice; a placeholder is not a name.
+    from nicegui import ui
+
+    await user.open("/?city=Vienna")
+    await user.should_see("Air quality")
+    assert user.client.page.resolve_language() == "en-US"
+    (search,) = user.find(ui.input).elements
+    assert search.props.get("aria-label") == "Search a city"
+    (units,) = user.find(ui.toggle).elements
+    assert units.props.get("aria-label") == "Units"
+    assert any(e.props.get("aria-live") == "polite" for e in user.find(ui.column).elements)

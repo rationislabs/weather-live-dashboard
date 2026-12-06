@@ -137,3 +137,17 @@ def test_day_ticks_fall_on_the_first_hour_of_each_day_even_on_dst_days():
     ticks = charts._day_ticks("light", hours)
     assert "interval" not in ticks
     assert ticks[":interval"] == "(i) => [0, 2, 4].includes(i)"
+
+
+def test_charts_describe_themselves_and_light_axis_text_is_readable():
+    # ECharts' aria module writes a text description of the series for screen readers.
+    assert charts._frame("light")["aria"] == {"enabled": True}
+
+    def lum(h: str) -> float:
+        c = [int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+    for theme, p in charts.PALETTE.items():
+        hi, lo = sorted((lum(p["muted"]), lum(p["surface"])), reverse=True)
+        assert (hi + 0.05) / (lo + 0.05) >= 4.5, theme  # WCAG AA for axis labels

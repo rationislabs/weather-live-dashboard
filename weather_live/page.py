@@ -130,8 +130,10 @@ def header(place: om.Place | None, units: str, theme: str) -> None:
             ui.label("Weather now").classes("text-sm opacity-70")
             ui.label(here or "Weather now").classes("text-2xl font-semibold")
         with ui.column().classes("gap-0"):
-            box = ui.input(placeholder="Search a city").props("dense clearable")
-            hits = ui.column().classes("gap-0")
+            box = ui.input(placeholder="Search a city").props(
+                'dense clearable aria-label="Search a city"'
+            )
+            hits = ui.column().classes("gap-0").props("aria-live=polite")  # results are announced
 
         seen: dict = {}  # this client's last search, for the server-side throttle
 
@@ -176,7 +178,7 @@ def header(place: om.Place | None, units: str, theme: str) -> None:
             {"metric": "°C", "imperial": "°F"},
             value=units,
             on_change=lambda e: ui.navigate.to(url(here, e.value, theme)),
-        )
+        ).props('aria-label="Units"')
         ui.switch(
             "Dark",
             value=theme == "dark",
@@ -279,7 +281,7 @@ def footer() -> None:
         ui.link("Source", "https://github.com/rationislabs/weather-live-dashboard", new_tab=True)
 
 
-@ui.page("/")
+@ui.page("/", language="en-US")  # <html lang>: screen readers pick the voice from it
 async def index(city: str = "", units: str = "metric", theme: str = "light") -> None:
     settings = config.load()
     city = city[: om.MAX_CITY]  # part of the notice; search cuts it short as well

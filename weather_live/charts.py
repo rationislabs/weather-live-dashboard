@@ -19,7 +19,7 @@ PALETTE: dict[str, dict[str, str]] = {
         "surface": "#fcfcfb",
         "ink": "#0b0b0b",
         "ink2": "#52514e",
-        "muted": "#898781",
+        "muted": "#74726c",  # 4.7:1 on surface (AA); #898781 was 3.5:1
         "grid": "#e1e0d9",
         "axis": "#c3c2b7",
         "outer": "#86b6ef",
@@ -180,6 +180,7 @@ def _frame(theme: str) -> dict:
     return {
         "backgroundColor": p["surface"],
         "animationDuration": 300,
+        "aria": {"enabled": True},  # ECharts writes a text description for screen readers
         "textStyle": {"color": p["ink2"], "fontFamily": FONT},
         "grid": {"left": 48, "right": 16, "top": 36, "bottom": 32, "containLabel": True},
     }
