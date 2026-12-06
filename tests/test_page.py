@@ -203,3 +203,36 @@ async def test_a_refused_search_says_why(user: User, api_routes, monkeypatch) ->
     page.api.cache.fetches_per_minute = 0  # everyone's budget is used up
     box.clear().type("Salzburg").trigger("update:modelValue")
     await user.should_see("Too many lookups right now")
+
+
+async def test_a_stale_forecast_says_so_once_per_panel(user: User, api_routes) -> None:
+    # The current-conditions card printed "(couldn't refresh)" twice: its own stamp and the panel's.
+    from weather_live import page
+
+    await user.open("/?city=Vienna")
+    await user.should_see("Next 7 days")
+    for entry in page.api.cache._entries.values():
+        entry.at -= 3600
+    api_routes["forecast"].mock(return_value=httpx.Response(500))
+    await user.open("/?city=Vienna")
+    await user.should_see("(couldn't refresh)")
+    stamps = [e for e in user.find("(couldn't refresh)").elements]
+    assert len(stamps) == 2  # current conditions + the 7-day forecast
+
+
+async def test_the_refresh_timer_redraws_every_panel(user: User, api_routes, fx) -> None:
+    # Only current conditions refreshed: a tab open overnight kept yesterday's charts.
+    from nicegui import ui
+
+    from weather_live import page
+
+    await user.open("/?city=Vienna")
+    await user.should_see("European AQI")
+    air = fx("air_vienna")
+    air["current"]["european_aqi"] = 87
+    api_routes["air"].mock(return_value=httpx.Response(200, json=air))
+    page.api.cache._entries.clear()
+    timers = list(user.find(ui.timer).elements)  # ?city= given: no time-zone guess timer
+    assert len(timers) == 1
+    await timers[0].callback()
+    await user.should_see("European AQI 87")

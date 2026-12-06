@@ -79,7 +79,12 @@ def stamp(result: om.Result, offset_seconds: int) -> str:
     return f"From {at:%H:%M} (couldn't refresh)" if result.stale else f"Updated {at:%H:%M}"
 
 
-def panel(what: str, load: Callable[[], Awaitable[om.Result]], render: Callable[[om.Result], None]):
+def panel(
+    what: str,
+    load: Callable[[], Awaitable[om.Result]],
+    render: Callable[[om.Result], None],
+    stamps_itself: bool = False,
+):
     """A section that fails on its own: an error and Retry, never a blank page."""
 
     @ui.refreshable
@@ -89,7 +94,7 @@ def panel(what: str, load: Callable[[], Awaitable[om.Result]], render: Callable[
             result = await load()
             with box:
                 render(result)
-                if result.stale:  # served from the cache after a failed refresh
+                if result.stale and not stamps_itself:  # from the cache after a failed refresh
                     ui.label(stamp(result, result.data.get("utc_offset_seconds", 0))).classes(
                         "text-sm opacity-70"
                     )
@@ -304,23 +309,35 @@ async def index(city: str = "", units: str = "metric", theme: str = "light") -> 
         # (single flight) and fails on its own, without waiting for the others.
         for warm in (api.forecast(place, units), api.ensemble(place, units), api.air(place)):
             asyncio.create_task(_quietly(warm))
-        now = panel(
-            "current conditions", lambda: api.forecast(place, units), lambda r: render_now(r, units)
-        )
-        await now()
-        ui.timer(settings.cache_ttl, now.refresh)
-        await panel(
-            "the 7-day forecast",
-            lambda: api.forecast(place, units),
-            lambda r: render_week(r, units, theme),
-        )()
-        await panel(
-            "the forecast spread",
-            lambda: api.ensemble(place, units),
-            lambda r: render_fan(r, units, theme),
-        )()
-        await panel("air quality", lambda: api.air(place), lambda r: render_air(r, theme))()
+        panels = [
+            panel(
+                "current conditions",
+                lambda: api.forecast(place, units),
+                lambda r: render_now(r, units),
+                stamps_itself=True,
+            ),
+            panel(
+                "the 7-day forecast",
+                lambda: api.forecast(place, units),
+                lambda r: render_week(r, units, theme),
+            ),
+            panel(
+                "the forecast spread",
+                lambda: api.ensemble(place, units),
+                lambda r: render_fan(r, units, theme),
+            ),
+            panel("air quality", lambda: api.air(place), lambda r: render_air(r, theme)),
+        ]
+        for body in panels:
+            await body()
         footer()
+
+    async def refresh_all() -> None:
+        """Every panel, not only current conditions: a tab left open overnight stays current."""
+        for body in panels:  # NiceGUI: each refresh must be awaited as soon as it is made
+            await body.refresh()
+
+    ui.timer(settings.cache_ttl, refresh_all, immediate=False)  # the panels were just drawn
 
     if not city:
 
