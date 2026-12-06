@@ -123,3 +123,25 @@ async def test_search_cuts_a_huge_name_short(api_routes):
     await api.search("x" * 5000)
     assert len(api_routes["geocode"].calls.last.request.url.params["name"]) == om.MAX_CITY
     await api.aclose()
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "call", "body"),
+    [
+        ("forecast", lambda api: api.forecast(GRAZ, "metric"), {"current": {}}),
+        ("ensemble", lambda api: api.ensemble(GRAZ, "metric"), {"hourly": None}),
+        ("air", lambda api: api.air(GRAZ), ["not", "an", "object"]),
+    ],
+)
+async def test_a_weather_answer_without_its_sections_is_not_cached(
+    api_routes, fx, endpoint, call, body
+):
+    # Cached, it made the panel's Retry re-read the same broken answer for 15 minutes.
+    good = api_routes[endpoint].return_value
+    api_routes[endpoint].mock(return_value=httpx.Response(200, json=body))
+    api = client()
+    with pytest.raises(om.UpstreamError):
+        await call(api)
+    api_routes[endpoint].mock(return_value=good)
+    assert not (await call(api)).stale
+    await api.aclose()

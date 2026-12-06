@@ -237,23 +237,28 @@ class OpenMeteo:
     def _at(place: Place) -> tuple[float, float]:
         return round(place.latitude, 3), round(place.longitude, 3)
 
+    async def _sections(self, key: tuple, url: str, params: dict, needs: tuple[str, ...]) -> Result:
+        """An answer without the sections the page draws is an upstream error, and is not kept."""
+        result = await self.cache.get(key, lambda: _get_json(self.http, url, params))
+        data = result.data
+        if not (isinstance(data, dict) and all(isinstance(data.get(k), dict) for k in needs)):
+            self.cache.forget(key)
+            raise UpstreamError(f"{key[0]}: unexpected answer")
+        return result
+
     async def forecast(self, place: Place, units: str) -> Result:
-        params = forecast_params(place, units)
-        return await self.cache.get(
-            ("forecast", *self._at(place), units), lambda: _get_json(self.http, FORECAST, params)
+        key = ("forecast", *self._at(place), units)
+        return await self._sections(
+            key, FORECAST, forecast_params(place, units), ("current", "daily")
         )
 
     async def ensemble(self, place: Place, units: str) -> Result:
-        params = ensemble_params(place, units)
-        return await self.cache.get(
-            ("ensemble", *self._at(place), units), lambda: _get_json(self.http, ENSEMBLE, params)
-        )
+        key = ("ensemble", *self._at(place), units)
+        return await self._sections(key, ENSEMBLE, ensemble_params(place, units), ("hourly",))
 
     async def air(self, place: Place) -> Result:
-        params = air_params(place)
-        return await self.cache.get(
-            ("air", *self._at(place)), lambda: _get_json(self.http, AIR, params)
-        )
+        key = ("air", *self._at(place))
+        return await self._sections(key, AIR, air_params(place), ("current", "hourly"))
 
     async def search(self, text: str, count: int = 5) -> list[Place]:
         name = text.strip()[:MAX_CITY]  # a cache key and an upstream parameter
