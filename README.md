@@ -58,6 +58,9 @@ The URL holds the whole view, so a link opens the same thing:
 | `CACHE_MAX` | `500` | Cached responses kept |
 | `STALE_MAX` | `21600` | Seconds an old response may be shown when the API fails |
 
+With Docker Compose, set them in front of the command (`CACHE_TTL=300 docker compose up -d`).
+`HOST` and `PORT` are fixed inside the image; use `HOST_PORT` to move the published port.
+
 ## How it holds up
 
 - Each panel loads on its own; one failing API shows Retry in that panel only.
