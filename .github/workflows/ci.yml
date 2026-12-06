@@ -1,7 +1,12 @@
 name: CI
 on:
   push:
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -31,6 +36,7 @@ jobs:
         with:
           persist-credentials: false
       - run: docker compose up -d --build --wait
-      - run: curl -fsS -o /dev/null "http://127.0.0.1:8080/?city=Vienna"
+      - name: Server answers (page content loads over the websocket; tests cover it)
+        run: curl -fsS -o /dev/null "http://127.0.0.1:8080/?city=Vienna"
       - if: always()
         run: docker compose logs && docker compose down
