@@ -247,16 +247,31 @@ async def test_show_as_table_survives_the_refresh(user: User, api_routes) -> Non
     await user.open("/?city=Vienna")
     await user.should_see("European AQI")
 
-    def switches():
-        return [e for e in user.find(ui.switch).elements if e.text == "Show as table"]
+    titles = ("Next 7 days", "How sure is the forecast?", "Air quality")
 
-    week, fan, air = switches()
-    week.value = True
+    def switches() -> dict[str, bool]:
+        # Keyed by panel title: panels load concurrently, so page order is not fixed.
+        found = {}
+        for sw in user.find(ui.switch).elements:
+            if sw.text != "Show as table":
+                continue
+            box = sw.parent_slot.parent
+            (title,) = (
+                e.text for e in box.descendants() if isinstance(e, ui.label) and e.text in titles
+            )
+            found[title] = sw
+        return found
+
+    switches()["Next 7 days"].value = True
     page.api.cache._entries.clear()
     (timer,) = user.find(ui.timer).elements
     await timer.callback()
     await user.should_see("European AQI")
-    assert [e.value for e in switches()] == [True, False, False]
+    assert {t: sw.value for t, sw in switches().items()} == {
+        "Next 7 days": True,
+        "How sure is the forecast?": False,
+        "Air quality": False,
+    }
 
 
 async def test_page_names_its_language_and_labels_its_controls(user: User, api_routes) -> None:
