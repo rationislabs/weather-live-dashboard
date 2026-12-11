@@ -109,8 +109,15 @@ def panel(
     return body
 
 
-def chart_or_table(options: list[dict], columns: list[dict], rows: list[dict]) -> None:
-    table_on = ui.switch("Show as table")
+def chart_or_table(key: str, options: list[dict], columns: list[dict], rows: list[dict]) -> None:
+    """Charts, or the same numbers as a table. The choice is kept per tab under
+    `key`, so the 15-minute redraw does not flip a table reader back to charts."""
+    store, slot = app.storage.client, f"show_table_{key}"
+    table_on = ui.switch(
+        "Show as table",
+        value=store.get(slot, False),
+        on_change=lambda e: store.__setitem__(slot, e.value),
+    )
     with (
         ui.column()
         .classes("w-full")
@@ -214,6 +221,7 @@ def render_week(r: om.Result, units: str, theme: str) -> None:
     daily = r.data["daily"]
     ui.label("Next 7 days").classes("text-xl font-semibold")
     chart_or_table(
+        "week",
         [charts.daily_range_option(daily, units, theme), charts.precip_option(daily, theme)],
         charts.DAILY_COLUMNS,
         charts.daily_rows(daily, units),
@@ -228,7 +236,10 @@ def render_fan(r: om.Result, units: str, theme: str) -> None:
     )
     ui.label(charts.spread_caption(pct))
     chart_or_table(
-        [charts.fan_option(pct, units, theme)], charts.FAN_COLUMNS, charts.fan_rows(pct, units)
+        "fan",
+        [charts.fan_option(pct, units, theme)],
+        charts.FAN_COLUMNS,
+        charts.fan_rows(pct, units),
     )
 
 
@@ -264,6 +275,7 @@ def render_air(r: om.Result, theme: str) -> None:
                     ui.label(label).classes("text-sm opacity-70")
                     ui.label(f"{value} grains/m³").classes("text-lg")
     chart_or_table(
+        "air",
         [charts.aqi_option(r.data["hourly"], theme)],
         charts.AQI_COLUMNS,
         charts.aqi_rows(r.data["hourly"]),

@@ -238,6 +238,27 @@ async def test_the_refresh_timer_redraws_every_panel(user: User, api_routes, fx)
     await user.should_see("European AQI 87")
 
 
+async def test_show_as_table_survives_the_refresh(user: User, api_routes) -> None:
+    # The 15-minute redraw used to put every panel back on its chart.
+    from nicegui import ui
+
+    from weather_live import page
+
+    await user.open("/?city=Vienna")
+    await user.should_see("European AQI")
+
+    def switches():
+        return [e for e in user.find(ui.switch).elements if e.text == "Show as table"]
+
+    week, fan, air = switches()
+    week.value = True
+    page.api.cache._entries.clear()
+    (timer,) = user.find(ui.timer).elements
+    await timer.callback()
+    await user.should_see("European AQI")
+    assert [e.value for e in switches()] == [True, False, False]
+
+
 async def test_page_names_its_language_and_labels_its_controls(user: User, api_routes) -> None:
     # Without lang a screen reader guesses the voice; a placeholder is not a name.
     from nicegui import ui
